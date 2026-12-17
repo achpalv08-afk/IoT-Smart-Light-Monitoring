@@ -1,0 +1,8 @@
+# Private credentials
+firmware/secrets.h
+secrets.h
+
+# Local/editor files
+.vscode/
+.DS_Store
+*.log
