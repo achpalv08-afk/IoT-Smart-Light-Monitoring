@@ -1,0 +1,12 @@
+ Serial Monitor output.
+
+ Smart Light Monitoring System
+ ESP32 -> Wi-Fi -> ThingSpeak
+[WiFi] Starting/retrying connection...
+[Sensor] Raw ADC: 1820 | Scaled level: 44%
+[WiFi] Connected (example; actual firmware may report via network status)
+[Sensor] Raw ADC: 1940 | Scaled level: 47%
+[Cloud] Uploading latest reading...
+[Cloud] HTTP status: 200
+[Cloud] ThingSpeak response / entry ID: 1
+[Cloud] Upload accepted.
