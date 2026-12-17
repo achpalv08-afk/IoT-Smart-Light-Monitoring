@@ -1,0 +1,116 @@
+
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
+#include "secrets.h"
+
+#define LDR_PIN 34
+
+const char* server = "https://api.thingspeak.com/update";
+
+unsigned long previousUpload = 0;
+const unsigned long uploadInterval = 20000;
+
+unsigned long previousWiFiCheck = 0;
+const unsigned long wifiCheckInterval = 5000;
+
+void connectWiFi() {
+  if (WiFi.status() == WL_CONNECTED) {
+    return;
+  }
+
+  Serial.println("Connecting to WiFi...");
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+}
+
+void uploadData(int rawValue, int percentage) {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("Upload skipped: WiFi disconnected.");
+    return;
+  }
+
+  WiFiClientSecure client;
+
+  // Simulation/testing only: encryption without
+  // server certificate verification.
+  client.setInsecure();
+
+  HTTPClient http;
+
+  if (!http.begin(client, server)) {
+    Serial.println("HTTP initialization failed.");
+    return;
+  }
+
+  http.addHeader("Content-Type",
+                 "application/x-www-form-urlencoded");
+
+  String postData = "api_key=" + String(WRITE_API_KEY);
+  postData += "&field1=" + String(rawValue);
+  postData += "&field2=" + String(percentage);
+  postData += "&field3=1";
+
+  int responseCode = http.POST(postData);
+
+  if (responseCode == 200) {
+    String response = http.getString();
+    Serial.print("ThingSpeak response: ");
+    Serial.println(response);
+
+    if (response.toInt() > 0) {
+      Serial.println("Cloud upload successful!");
+    } else {
+      Serial.println("Upload rejected. Check rate limit or API key.");
+    }
+  } else {
+    Serial.print("HTTP error: ");
+    Serial.println(responseCode);
+  }
+
+  http.end();
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(LDR_PIN, INPUT);
+
+  Serial.println();
+  Serial.println("Smart Light Monitoring System");
+  Serial.println("Initializing ESP32...");
+
+  WiFi.mode(WIFI_STA);
+  connectWiFi();
+}
+
+void loop() {
+  unsigned long currentMillis = millis();
+
+  // Check WiFi connection periodically
+  if (currentMillis - previousWiFiCheck >= wifiCheckInterval) {
+    previousWiFiCheck = currentMillis;
+    connectWiFi();
+  }
+
+  // Read sensor and upload every 20 seconds
+  if (currentMillis - previousUpload >= uploadInterval) {
+    previousUpload = currentMillis;
+
+    int lightValue = analogRead(LDR_PIN);
+
+    int lightPercentage =
+        map(lightValue, 0, 4095, 0, 100);
+
+    lightPercentage = constrain(lightPercentage, 0, 100);
+
+    Serial.println("-------------------------");
+    Serial.print("Raw Light Value: ");
+    Serial.println(lightValue);
+
+    Serial.print("Light Percentage: ");
+    Serial.print(lightPercentage);
+    Serial.println("%");
+
+    uploadData(lightValue, lightPercentage);
+  }
+}
